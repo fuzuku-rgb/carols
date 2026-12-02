@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Holiday Carols</title>
+  <style>
+    :root {
+      --bg: #121514;
+      --surface: #1c2220;
+      --text: #f3efe6;
+      --muted: #a6b0ab;
+      --accent: #d94e4e;
+      --accent-soft: rgba(217, 78, 78, 0.16);
+      --border: #2c3532;
+      --font-size: 19px;
+    }
+
+    body.light {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --text: #1f2421;
+      --muted: #5c6660;
+      --accent: #b83232;
+      --accent-soft: rgba(184, 50, 50, 0.1);
+      --border: #e2ddd3;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding-bottom: 90px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    .song-title {
+      font-size: 1.75rem;
+      line-height: 1.25;
+      margin: 0 0 20px 0;
+      color: var(--accent);
+    }
+
+    .lyrics {
+      font-size: var(--font-size);
+      white-space: pre-wrap;
+      letter-spacing: 0.01em;
+    }
+
+    .status-bar {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4caf50;
+      display: inline-block;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .btn-primary {
+      flex: 1;
+      max-width: 320px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 10px;
+    }
+
+    /* Song Picker Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 50;
+      flex-direction: column;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-header {
+      padding: 14px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #search {
+      flex: 1;
+      padding: 12px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .song-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+    }
+
+    .song-item {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+
+    .song-item.current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">🎄 Carols</div>
+    <div class="controls">
+      <button id="fontDown" aria-label="Smaller text">A-</button>
+      <button id="fontUp" aria-label="Larger text">A+</button>
+      <button id="themeBtn" aria-label="Toggle theme">☀️</button>
+      <button id="syncBtn" class="active" title="Follow Song Leader">Sync: ON</button>
+      <button id="leadBtn" title="Become Song Leader">Lead</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-bar" id="statusBar">
+      <span class="dot"></span>
+      <span id="statusText">Connected — following Song Leader</span>
+    </div>
+    <h1 class="song-title" id="songTitle">Select a song</h1>
+    <div class="lyrics" id="songLyrics">Tap "Songs" below to choose a carol.</div>
+  </main>
+
+  <div class="bottom-bar">
+    <button class="btn-primary" id="openPicker">🎵 Songs</button>
+  </div>
+
+  <div class="modal" id="pickerModal">
+    <div class="modal-header">
+      <input type="text" id="search" placeholder="Search title or lyrics...">
+      <button id="closePicker">Close</button>
+    </div>
+    <div class="song-list" id="songList"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCPWIsLnPW_VdJVUi39NhfIKWQSedBa24Q",
+      authDomain: "carols-party.firebaseapp.com",
+      databaseURL: "https://carols-party-default-rtdb.firebaseio.com",
+      projectId: "carols-party",
+      storageBucket: "carols-party.firebasestorage.app",
+      messagingSenderId: "304751915063",
+      appId: "1:304751915063:web:39f39394ad4f10005b4fb2"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const partyRef = ref(db, "party");
+
+    //
+     =========================================================
+    // PASTE YOUR SONGS ARRAY FROM YOUR OLD index.html BELOW
+    // =========================================================
+     const songs = [
+    {
+        title: `O Tannenbaum (German)`,
+        lyrics: `O Tannenbaum, o Tannenbaum,
+wie treu sind deine Blätter!
+Du grünst nicht nur zur Sommerzeit,
+Nein auch im Winter, wenn es schneit.
+O Tannenbaum, o Tannenbaum,
+wie treu sind deine Blätter!
+
+O Tannenbaum, o Tannenbaum,
+du kannst mir sehr gefallen!
+Wie oft hat nicht zur Weihnachtszeit
+Ein Baum von dir mich hoch erfreut!
+O Tannenbaum, o Tannenbaum,
+du kannst mir sehr gefallen!
+
+O Tannenbaum, o Tannenbaum,
+dein Kleid will mich was lehren:
+Die Hoffnung und Beständigkeit
+Gibt Trost und Kraft zu jeder Zeit.
+O Tannenbaum, o Tannenbaum,
+dein Kleid will mich was lehren.`
+    },
+    {
+        title: `Silent Night`,
+        lyrics: `Silent night, holy night,
+All is calm, all is bright
+Round yon Virgin Mother and Child
+Holy Infant, so tender and mild
+Sleep in heavenly peace,
+Sleep in heavenly peace.
+
+Silent night, holy night,
+Shepherds quake at the sight;
+Glories stream from heaven afar,
+Heavenly hosts sing Alleluia!
+Christ the Savior is born,
+Christ the Savior is born!
+
+Silent night, holy night,
+Son of God, love's pure light;
+Radiant beams from Thy holy face
+With the dawn of redeeming grace,
+Jesus, Lord, at Thy birth,
+Jesus, Lord, at Thy birth.`
+    },
+    {
+        title: `Jingle Bells (Full Verses)`,
+        lyrics: `Dashing through the snow
+In a one-horse open sleigh
+O'er the fields we go
+Laughing all the way
+Bells on bobtails ring
+Making spirits bright
+What fun it is to ride and sing
+A sleighing song tonight
+
+(Chorus)
+Jingle bells, jingle bells,
+Jingle all the way
+Oh what fun it is to ride
+In a one-horse open sleigh, hey!
+Jingle bells, jingle bells,
+Jingle all the way
+Oh what fun it is to ride
+In a one-horse open sleigh
+
+A day or two ago
+I thought I'd take a ride
+And soon, Miss Fanny Bright
+Was seated by my side
+The horse was lean and lank
+Misfortune seemed his lot
+He got into a drifted bank
+And then we got upsot
+(Chorus)
+
+A day or two ago
+The story I must tell
+I went out on the snow
+And on my back I fell
+A gent was riding by
+In a one-horse open sleigh
+He laughed as there I sprawling lie
+But quickly drove away
+(Chorus)
+
+Now the ground is white
+Go it while you're young
+Take the girls tonight
+And sing this sleighing song
+Just get a bobtailed bay
+Two forty as his speed
+Hitch him to an open sleigh
+And crack! you'll take the lead
+(Chorus)`
+    },
+    {
+        title: `Joy to the World`,
+        lyrics: `Joy to the world, the Lord is come!
+Let earth receive her King;
+Let every heart prepare Him room,
+And Heaven and nature sing,
+And Heaven and nature sing,
+And Heaven, and Heaven, and nature sing.
+
+Joy to the earth, the Savior reigns!
+Let men their songs employ;
+While fields and floods, rocks, hills and plains
+Repeat the sounding joy,
+Repeat the sounding joy,
+Repeat, repeat, the sounding joy.
+
+No more let sins and sorrows grow,
+Nor thorns infest the ground;
+He comes to make His blessings flow
+Far as the curse is found,
+Far as the curse is found,
+Far as, far as, the curse is found.
+
+He rules the world with truth and grace,
+And makes the nations prove
+The glories of His righteousness,
+And wonders of His love,
+And wonders of His love,
+And wonders, wonders, of His love.`
+    },
+    {
+        title: `Hark! The Herald Angels Sing`,
+        lyrics: `Hark! the herald angels sing,
+"Glory to the newborn King:
+Peace on earth, and mercy mild,
+God and sinners reconciled!"
+Joyful, all ye nations, rise,
+Join the triumph of the skies;
+With th'angelic hosts proclaim,
+"Christ is born in Bethlehem!"
+Hark! the herald angels sing,
+"Glory to the newborn King!"
+
+Christ, by highest heaven adored,
+Christ, the everlasting Lord,
+Late in time behold Him come,
+Offspring of the Virgin's womb:
+Veiled in flesh the Godhead see;
+Hail th'incarnate Deity,
+Pleased with us in flesh to dwell,
+Jesus, our Immanuel.
+Hark! the herald angels sing,
+"Glory to the newborn King!"
+
+Hail the heaven-born Prince of Peace!
+Hail the Sun of Righteousness!
+Light and life to all He brings,
+Risen with healing in His wings.
+Mild He lays His glory by,
+Born that man no more may die,
+Born to raise the sons of earth,
+Born to give them second birth.
+Hark! the herald angels sing,
+"Glory to the newborn King!"`
+    },
+    {
+        title: `Deck the Halls`,
+        lyrics: `Deck the halls with boughs of holly
+Fa-la-la-la-la, la-la-la-la
+'Tis the season to be jolly
+Fa-la-la-la-la, la-la-la-la
+Don we now our gay apparel
+Fa-la-la, fa-la-la, la-la-la
+Troll the ancient Yule-tide carol
+Fa-la-la-la-la, la-la-la-la
+
+See the blazing Yule before us
+Fa-la-la-la-la, la-la-la-la
+Strike the harp and join the chorus
+Fa-la-la-la-la, la-la-la-la
+Follow me in merry measure
+Fa-la-la, fa-la-la, la-la-la
+While I tell of Yule-tide treasure
+Fa-la-la-la-la, la-la-la-la
+
+Fast away the old year passes
+Fa-la-la-la-la, la-la-la-la
+Hail the new ye lads and lasses
+Fa-la-la-la-la, la-la-la-la
+Sing we joyous, all together
+Fa-la-la, fa-la-la, la-la-la
+Heedless of the wind and weather
+Fa-la-la-la-la, la-la-la-la`
+    },
+    {
+        title: `We Wish You a Merry Christmas`,
+        lyrics: `We wish you a Merry Christmas
+We wish you a Merry Christmas
+We wish you a Merry Christmas
+And a Happy New Year
+
+Good tidings we bring
+To you and your kin
+Good tidings for Christmas
+And a Happy New Year
+
+Now bring us some figgy pudding
+Now bring us some figgy pudding
+Now bring us some figgy pudding
+And a cup of good cheer
+
+We won't go until we get some
+We won't go until we get some
+We won't go until we get some
+So bring some out here
+
+We wish you a Merry Christmas
+We wish you a Merry Christmas
+We wish you a Merry Christmas
+And a Happy New Year`
+    },
+    {
+        title: `O Come, All Ye Faithful`,
+        lyrics: `O come, all ye faithful, joyful and triumphant
+O come ye, o come ye to Bethlehem
+Come and behold Him, born the King of Angels
+
+(Chorus)
+O come, let us adore Him
+O come, let us adore Him
+O come, let us adore Him
+Christ the Lord
+
+God of God, Light of Light
+Lo! He abhors not the Virgin's womb
+Very God, begotten not created
+(Chorus)
+
+Sing, choirs of angels, sing in exultation
+Sing, all ye citizens of heaven above
+Glory to God in the highest
+(Chorus)
+
+Yea, Lord, we greet Thee, born this happy morning
+Jesus, to Thee be glory given
+Word of the Father, now in flesh appearing
+(Chorus)`
+    },
+    {
+        title: `The First Noel`,
+        lyrics: `The First Noel the angel did say
+Was to certain poor shepherds in fields as they lay;
+In fields where they lay, keeping their sheep,
+On a cold winter's night that was so deep.
+Noel, Noel, Noel, Noel,
+Born is the King of Israel.
+
+They looked up and saw a star
+Shining in the east beyond them far,
+And to the earth it gave great light,
+And so it continued both day and night.
+Noel, Noel, Noel, Noel,
+Born is the King of Israel.
+
+And by the light of that same star
+Three wise men came from country far;
+To seek for a king was their intent,
+And to follow the star wherever it went.
+Noel, Noel, Noel, Noel,
+Born is the King of Israel.
+
+This star drew nigh to the northwest,
+O'er Bethlehem it took its rest,
+And there it did both stop and stay
+Right over the place where Jesus lay.
+Noel, Noel, Noel, Noel,
+Born is the King of Israel.`
+    },
+    {
+        title: `Good King Wenceslas`,
+        lyrics: `Good King Wenceslas looked out
+On the Feast of Stephen
+When the snow lay round about
+Deep and crisp and even
+Brightly shone the moon that night
+Though the frost was cruel
+When a poor man came in sight
+Gath'ring winter fuel
+
+"Hither, page, and stand by me,
+If thou know'st it, telling,
+Yonder peasant, who is he?
+Where and what his dwelling?"
+"Sire, he lives a good league hence,
+Underneath the mountain,
+Right against the forest fence,
+By Saint Agnes' fountain."
+
+"Bring me flesh and bring me wine,
+Bring me pine logs hither,
+Thou and I shall see him dine,
+When we bear them thither."
+Page and monarch, forth they went,
+Forth they went together,
+Through the rude wind's wild lament
+And the bitter weather.
+
+"Sire, the night is darker now,
+And the wind blows stronger;
+Fails my heart, I know not how;
+I can go no longer."
+"Mark my footsteps, good my page,
+Tread thou in them boldly:
+Thou shalt find the winter's rage
+Freeze thy blood less coldly."
+
+In his master's steps he trod,
+Where the snow lay dinted;
+Heat was in the very sod
+Which the saint had printed.
+Therefore, Christian men, be sure,
+Wealth or rank possessing,
+Ye who now will bless the poor,
+Shall yourselves find blessing.`
+    },
+    {
+        title: `We Three Kings`,
+        lyrics: `We three kings of Orient are;
+Bearing gifts we traverse afar,
+Field and fountain, moor and mountain,
+Following yonder star.
+
+(Chorus)
+O star of wonder, star of night,
+Star with royal beauty bright,
+Westward leading, still proceeding,
+Guide us to thy perfect light.
+
+Born a King on Bethlehem's plain
+Gold I bring to crown Him again,
+King forever, ceasing never,
+Over us all to reign.
+(Chorus)
+
+Frankincense to offer have I;
+Incense owns a Deity nigh;
+Prayer and praising, voices raising,
+Worshiping God on high.
+(Chorus)
+
+Myrrh is mine, its bitter perfume
+Breathes a life of gathering gloom;
+Sorrowing, sighing, bleeding, dying,
+Sealed in the stone-cold tomb.
+(Chorus)
+
+Glorious now behold Him arise;
+King and God and sacrifice;
+Alleluia, Alleluia,
+Sounds through the earth and skies.
+(Chorus)`
+    },
+    {
+        title: `God Rest Ye Merry, Gentlemen`,
+        lyrics: `God rest ye merry, gentlemen
+Let nothing you dismay
+Remember, Christ, our Savior
+Was born on Christmas day
+To save us all from Satan's power
+When we were gone astray
+O tidings of comfort and joy,
+Comfort and joy
+O tidings of comfort and joy
+
+In Bethlehem, in Israel,
+This blessed Babe was born
+And laid within a manger
+Upon this blessed morn
+The which His Mother Mary
+Did nothing take in scorn
+O tidings of comfort and joy,
+Comfort and joy
+O tidings of comfort and joy
+
+From God our Heavenly Father
+A blessed Angel came;
+And unto certain Shepherds
+Brought tidings of the same:
+How that in Bethlehem was born
+The Son of God by Name.
+O tidings of comfort and joy,
+Comfort and joy
+O tidings of comfort and joy
+
+Now to the Lord sing praises,
+All you within this place,
+And with true love and brotherhood
+Each other now embrace;
+This holy tide of Christmas
+All other doth deface.
+O tidings of comfort and joy,
+Comfort and joy
+O tidings of comfort and joy`
+    },
+    {
+        title: `Away in a Manger`,
+        lyrics: `Away in a manger, no crib for a bed,
+The little Lord Jesus laid down his sweet head.
+The stars in the bright sky looked down where he lay,
+The little Lord Jesus asleep on the hay.
+
+The cattle are lowing, the baby awakes,
+But little Lord Jesus, no crying he makes.
+I love Thee, Lord Jesus, look down from the sky,
+And stay by my side 'til morning is nigh.
+
+Be near me, Lord Jesus, I ask Thee to stay
+Close by me forever, and love me, I pray.
+Bless all the dear children in thy tender care,
+And fit us for heaven, to live with Thee there.`
+    },
+    {
+        title: `It Came Upon the Midnight Clear`,
+        lyrics: `It came upon the midnight clear,
+That glorious song of old,
+From angels bending near the earth,
+To touch their harps of gold:
+"Peace on the earth, good will to men,
+From heaven's all-gracious King."
+The world in solemn stillness lay,
+To hear the angels sing.
+
+Still through the cloven skies they come,
+With peaceful wings unfurled,
+And still their heavenly music floats
+O'er all the weary world;
+Above its sad and lowly plains,
+They bend on hovering wing,
+And ever o'er its Babel sounds
+The blessed angels sing.
+
+For lo!, the days are hastening on,
+By prophet bards foretold,
+When with the ever-circling years
+Comes round the age of gold
+When peace shall over all the earth
+Its ancient splendors fling,
+And the whole world give back the song
+Which now the angels sing.`
+    },
+    {
+        title: `What Child Is This?`,
+        lyrics: `What Child is this, who, laid to rest
+On Mary's lap is sleeping?
+Whom angels greet with anthems sweet
+While shepherds watch are keeping?
+
+This, this is Christ, the King
+Whom shepherds guard and angels sing
+Haste, haste to bring Him laud
+The Babe, the Son of Mary
+
+Why lies He in such mean estate
+Where ox and ass are feeding?
+Good Christian, fear: for sinners here
+The silent Word is pleading.
+
+So bring Him incense, gold, and myrrh,
+Come, peasant, king, to own Him.
+The King of kings salvation brings;
+Let loving hearts enthrone Him.`
+    },
+    {
+        title: `The Twelve Days of Christmas`,
+        lyrics: `On the first day of Christmas
+My true love sent to me
+A partridge in a pear tree
+
+On the second day of Christmas
+My true love sent to me
+Two turtle doves
+And a partridge in a pear tree
+
+On the third day of Christmas
+My true love sent to me
+Three French hens,
+Two turtle doves
+And a partridge in a pear tree
+
+On the fourth day of Christmas
+My true love sent to me
+Four calling birds,
+Three French hens,
+Two turtle doves
+And a partridge in a pear tree
+
+On the fifth day of Christmas
+My true love sent to me
+Five golden rings,
+Four calling birds,
+Three French hens,
+Two turtle doves
+And a partridge in a pear tree
+
+On the sixth day of Christmas
+My true love sent to me
+Six geese a-laying...
+(Five golden rings... etc.)
+
+On the seventh day of Christmas
+My true love sent to me
+Seven swans a-swimming...
+
+On the eighth day of Christmas
+My true love sent to me
+Eight maids a-milking...
+
+On the ninth day of Christmas
+My true love sent to me
+Nine ladies dancing...
+
+On the tenth day of Christmas
+My true love sent to me
+Ten lords a-leaping...
+
+On the eleventh day of Christmas
+My true love sent to me
+Eleven pipers piping...
+
+On the twelfth day of Christmas
+My true love sent to me
+Twelve drummers drumming,
+Eleven pipers piping,
+Ten lords a-leaping,
+Nine ladies dancing,
+Eight maids a-milking,
+Seven swans a-swimming,
+Six geese a-laying,
+Five golden rings,
+Four calling birds,
+Three French hens,
+Two turtle doves
+And a partridge in a pear tree`
+    },
+    {
+        title: `Rudolph the Red-Nosed Reindeer`,
+        lyrics: `Rudolph the Red-Nosed Reindeer
+Had a very shiny nose
+And if you ever saw it
+You would even say it glows
+All of the other reindeer
+Used to laugh and call him names
+They never let poor Rudolph
+Join in any reindeer games
+
+Then one foggy Christmas Eve
+Santa came to say
+"Rudolph, with your nose so bright
+Won't you guide my sleigh tonight?"
+
+Then how the reindeer loved him
+As they shouted out with glee
+"Rudolph the Red-Nosed Reindeer
+You'll go down in history"`
+    },
+    {
+        title: `Frosty the Snowman`,
+        lyrics: `Frosty the snowman was a jolly happy soul
+With a corncob pipe and a button nose
+And two eyes made out of coal
+Frosty the snowman is a fairy tale, they say
+He was made of snow but the children know
+How he came to life one day
+
+There must have been some magic in that
+Old silk hat they found
+For when they placed it on his head
+He began to dance around
+
+O, Frosty the snowman
+Was alive as he could be
+And the children say he could laugh and play
+Just the same as you and me
+
+Thumpety thump thump
+Thumpety thump thump
+Look at Frosty go
+Thumpety thump thump
+Thumpety thump thump
+Over the hills of snow`
+    },
+    {
+        title: `O Holy Night`,
+        lyrics: `O holy night! The stars are brightly shining
+It is the night of the dear Savior's birth
+Long lay the world in sin and error pining
+Till He appeared and the soul felt its worth
+A thrill of hope the weary world rejoices
+For yonder breaks a new and glorious morn
+
+Fall on your knees
+O hear the angel voices
+O night divine
+O night when Christ was born
+O night divine, O night, O night divine
+
+Truly He taught us to love one another;
+His law is love and His gospel is peace.
+Chains shall He break for the slave is our brother;
+And in His name all oppression shall cease.
+Sweet hymns of joy in grateful chorus raise we,
+Let all within us praise His holy name.
+
+Christ is the Lord!
+O praise His Name forever,
+His power and glory evermore proclaim.
+His power and glory evermore proclaim.`
+    },
+    {
+        title: `Feliz Navidad`,
+        lyrics: `Feliz Navidad
+Feliz Navidad
+Feliz Navidad
+Próspero Año y Felicidad
+(Repeat)
+
+I wanna wish you a Merry Christmas
+I wanna wish you a Merry Christmas
+I wanna wish you a Merry Christmas
+From the bottom of my heart
+(Repeat)`
+    },
+    {
+        title: `White Christmas`,
+        lyrics: `I'm dreaming of a white Christmas
+Just like the ones I used to know
+Where the treetops glisten
+And children listen
+To hear sleigh bells in the snow
+
+I'm dreaming of a white Christmas
+With every Christmas card I write
+May your days be merry and bright
+And may all your Christmases be white`
+    },
+    {
+        title: `Santa Claus is Coming to Town`,
+        lyrics: `You better watch out, you better not cry
+Better not pout, I'm telling you why
+Santa Claus is comin' to town
+He's making a list and checking it twice
+Gonna find out who's naughty and nice
+Santa Claus is comin' to town
+
+He sees you when you're sleeping
+He knows when you're awake
+He knows if you've been bad or good
+So be good for goodness sake!
+
+(Repeat Chorus)`
+    },
+    {
+        title: `O Little Town of Bethlehem`,
+        lyrics: `O little town of Bethlehem
+How still we see thee lie
+Above thy deep and dreamless sleep
+The silent stars go by
+Yet in thy dark streets shineth
+The everlasting Light
+The hopes and fears of all the years
+Are met in thee tonight
+
+For Christ is born of Mary
+And, gathered all above
+While mortals sleep, the angels keep
+Their watch of wondering love
+O morning stars, together
+Proclaim the holy birth
+And praises sing to God the King
+And peace to men on earth
+
+How silently, how silently
+The wondrous gift is giv'n!
+So God imparts to human hearts
+The blessings of His heav'n.
+No ear may hear His coming,
+But in this world of sin,
+Where meek souls will receive Him still,
+The dear Christ enters in.`
+    },
+    {
+        title: `The Little Drummer Boy`,
+        lyrics: `Come they told me, pa rum pum pum pum
+A new born King to see, pa rum pum pum pum
+Our finest gifts we bring, pa rum pum pum pum
+To lay before the King, pa rum pum pum pum,
+Rum pum pum pum, rum pum pum pum
+
+So to honor Him, pa rum pum pum pum
+When we come.
+
+Little Baby, pa rum pum pum pum
+I am a poor boy too, pa rum pum pum pum
+I have no gift to bring, pa rum pum pum pum
+That's fit to give the King, pa rum pum pum pum,
+Rum pum pum pum, rum pum pum pum
+
+Shall I play for you, pa rum pum pum pum
+On my drum?
+
+Mary nodded, pa rum pum pum pum
+The ox and lamb kept time, pa rum pum pum pum
+I played my drum for Him, pa rum pum pum pum
+I played my best for Him, pa rum pum pum pum,
+Rum pum pum pum, rum pum pum pum
+
+Then He smiled at me, pa rum pum pum pum
+Me and my drum.`
+    },
+    {
+        title: `Auld Lang Syne`,
+        lyrics: `Should auld acquaintance be forgot,
+And never brought to mind?
+Should auld acquaintance be forgot,
+And auld lang syne?
+
+(Chorus)
+For auld lang syne, my jo,
+For auld lang syne,
+We'll tak' a cup o' kindness yet,
+For auld lang syne.
+
+And surely ye'll be your pint-stowp!
+And surely I'll be mine!
+And we'll tak' a cup o' kindness yet,
+for auld lang syne.
+(Chorus)
+
+We twa hae run about the braes,
+And pou'd the gowans fine;
+But we've wander'd mony a weary fit,
+Sin' auld lang syne.
+(Chorus)
+
+And there's a hand, my trusty fiere!
+And gie's a hand o' thine!
+And we'll tak' a right gude-willie waught,
+For auld lang syne.
+(Chorus)`
+    },
+    {
+        title: `Angels We Have Heard on High`,
+        lyrics: `Angels we have heard on high
+Sweetly singing o'er the plains
+And the mountains in reply
+Echoing their joyous strains
+
+Gloria, in excelsis Deo
+Gloria, in excelsis Deo
+
+Shepherds, why this jubilee?
+Why your joyous strains prolong?
+What the gladsome tidings be
+Which inspire your heavenly song?
+
+Gloria, in excelsis Deo
+Gloria, in excelsis Deo
+
+Come to Bethlehem and see
+Him whose birth the angels sing,
+Come, adore on bended knee,
+Christ the Lord, the newborn King.
+
+Gloria, in excelsis Deo
+Gloria, in excelsis Deo`
+    },
+    {
+        title: `I Saw Three Ships`,
+        lyrics: `I saw three ships come sailing in
+On Christmas day, on Christmas day
+I saw three ships come sailing in
+On Christmas day in the morning
+
+And what was in those ships all three?
+On Christmas day, on Christmas day
+And what was in those ships all three?
+On Christmas day in the morning
+
+Our Saviour Christ and his lady
+On Christmas day, on Christmas day
+Our Saviour Christ and his lady
+On Christmas day in the morning
+
+Pray whither sailed those ships all three?
+On Christmas day, on Christmas day
+Pray whither sailed those ships all three?
+On Christmas day in the morning
+
+O they sailed into Bethlehem
+On Christmas day, on Christmas day
+O they sailed into Bethlehem
+On Christmas day in the morning`
+    },
+    {
+        title: `The Holly and the Ivy`,
+        lyrics: `The holly and the ivy
+When they are both full grown
+Of all the trees that are in the wood
+The holly bears the crown
+
+(Chorus)
+The rising of the sun
+And the running of the deer
+The playing of the merry organ
+Sweet singing in the choir
+
+The holly bears a blossom
+As white as the lily flower
+And Mary bore sweet Jesus Christ
+To be our sweet Saviour
+(Chorus)
+
+The holly bears a berry
+As red as any blood
+And Mary bore sweet Jesus Christ
+To do poor sinners good
+(Chorus)
+
+The holly bears a prickle
+As sharp as any thorn
+And Mary bore sweet Jesus Christ
+On Christmas Day in the morn
+(Chorus)`
+    },
+    {
+        title: `Go Tell It on the Mountain`,
+        lyrics: `Go tell it on the mountain
+Over the hills and everywhere
+Go tell it on the mountain
+That Jesus Christ is born
+
+While shepherds kept their watching
+O'er silent flocks by night
+Behold throughout the heavens
+There shone a holy light
+(Refrain)
+
+The shepherds feared and trembled
+When lo! above the earth
+Rang out the angels chorus
+That hailed the Savior's birth
+(Refrain)
+
+Down in a lowly manger
+The humble Christ was born
+And God sent us salvation
+That blessed Christmas morn
+(Refrain)`
+    },
+    {
+        title: `Up on the Housetop`,
+        lyrics: `Up on the housetop reindeer pause
+Out jumps good old Santa Claus
+Down through the chimney with lots of toys
+All for the little ones, Christmas joys
+
+Ho, ho, ho! Who wouldn't go?
+Ho, ho, ho! Who wouldn't go?
+Up on the housetop, click, click, click
+Down through the chimney with good Saint Nick
+
+First comes the stocking of little Nell
+Oh, dear Santa, fill it well
+Give her a dolly that laughs and cries
+One that will open and shut her eyes
+(Chorus)
+
+Next comes the stocking of little Will
+Oh, just see what a glorious fill
+Here is a hammer and lots of tacks
+Also a ball and a whip that cracks
+(Chorus)`
+    },
+    {
+        title: `Jolly Old Saint Nicholas`,
+        lyrics: `Jolly old Saint Nicholas
+Lean your ear this way
+Don't you tell a single soul
+What I'm going to say
+Christmas Eve is coming soon
+Now, you dear old man
+Whisper what you'll bring to me
+Tell me if you can
+
+When the clock is striking twelve
+When I'm fast asleep
+Down the chimney broad and black
+With your pack you'll creep
+All the stockings you will find
+Hanging in a row
+Mine will be the shortest one
+You'll be sure to know
+
+Johnny wants a pair of skates
+Susy wants a dolly
+Nellie wants a story book
+She thinks dolls are folly
+As for me, my little brain
+Isn't very bright
+Choose for me, old Santa Claus
+What you think is right`
+    },
+    {
+        title: `Do You Hear What I Hear?`,
+        lyrics: `Said the night wind to the little lamb
+Do you see what I see?
+Way up in the sky, little lamb
+Do you see what I see?
+A star, a star, dancing in the night
+With a tail as big as a kite
+With a tail as big as a kite
+
+Said the little lamb to the shepherd boy
+Do you hear what I hear?
+Ringing through the sky, shepherd boy
+Do you hear what I hear?
+A song, a song, high above the trees
+With a voice as big as the sea
+With a voice as big as the sea
+
+Said the shepherd boy to the mighty king
+Do you know what I know?
+In your palace warm, mighty king
+Do you know what I know?
+A Child, a Child shivers in the cold
+Let us bring Him silver and gold
+Let us bring Him silver and gold
+
+Said the king to the people everywhere
+Listen to what I say
+Pray for peace, people everywhere
+Listen to what I say
+The Child, the Child, sleeping in the night
+He will bring us goodness and light
+He will bring us goodness and light`
+    },
+    {
+        title: `Winter Wonderland`,
+        lyrics: `Sleigh bells ring, are you listening?
+In the lane, snow is glistening
+A beautiful sight
+We're happy tonight
+Walking in a winter wonderland
+
+Gone away is the bluebird
+Here to stay is a new bird
+He sings a love song
+As we go along
+Walking in a winter wonderland
+
+In the meadow we can build a snowman
+Then pretend that he is Parson Brown
+He'll say: Are you married?
+We'll say: No man
+But you can do the job
+When you're in town
+
+Later on, we'll conspire
+As we dream by the fire
+To face unafraid
+The plans that we've made
+Walking in a winter wonderland`
+    },
+    {
+        title: `Silver Bells`,
+        lyrics: `City sidewalks, busy sidewalks
+Dressed in holiday style
+In the air there's a feeling of Christmas
+Children laughing, people passing
+Meeting smile after smile
+And on every street corner you'll hear
+
+Silver bells, silver bells
+It's Christmas time in the city
+Ring-a-ling, hear them ring
+Soon it will be Christmas day
+
+Strings of street lights
+Even stop lights
+Blink a bright red and green
+As the shoppers rush home with their treasures
+Hear the snow crunch
+See the kids bunch
+This is Santa's big scene
+And above all this bustle you'll hear
+
+Silver bells, silver bells
+It's Christmas time in the city
+Ring-a-ling, hear them ring
+Soon it will be Christmas day`
+    },
+    {
+        title: `Here Comes Santa Claus`,
+        lyrics: `Here comes Santa Claus, here comes Santa Claus
+Right down Santa Claus Lane
+Vixen and Blitzen and all his reindeer
+Pullin' on the reins
+Bells are ringin', children singin'
+All is merry and bright
+So hang your stockings and say your prayers
+'Cause Santa Claus comes tonight
+
+Here comes Santa Claus, here comes Santa Claus
+Right down Santa Claus Lane
+He's got a bag that's filled with toys
+For boys and girls again
+Hear those sleigh bells jingle jangle
+Oh what a beautiful sight
+So jump in bed and cover your head
+'Cause Santa Claus comes tonight`
+    }
+];
+    // =========================================================
+
+    // Sort songs alphabetically
+    songs.sort((a, b) => a.title.localeCompare(b.title));
+
+    let currentSong = songs[0];
+    let followLeader = true;
+    let isLeader = false;
+    let leaderPin = "";
+    let fontSize = 19;
+
+    const titleEl = document.getElementById("songTitle");
+    const lyricsEl = document.getElementById("songLyrics");
+    const statusText = document.getElementById("statusText");
+    const pickerModal = document.getElementById("pickerModal");
+    const songListEl = document.getElementById("songList");
+    const searchEl = document.getElementById("search");
+    const syncBtn = document.getElementById("syncBtn");
+    const leadBtn = document.getElementById("leadBtn");
+
+    function displaySong(song) {
+      if (!song) return;
+      currentSong = song;
+      titleEl.textContent = song.title;
+      lyricsEl.textContent = song.lyrics;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderList(searchEl.value);
+    }
+
+    function selectSong(song) {
+      displaySong(song);
+      pickerModal.classList.remove("open");
+      if (isLeader) {
+        set(partyRef, {
+          songTitle: song.title,
+          pin: leaderPin,
+          updatedAt: Date.now()
+        }).catch(err => alert("Sync failed (check PIN): " + err.message));
+      }
+    }
+
+    function renderList(filter = "") {
+      const q = filter.toLowerCase();
+      const filtered = songs.filter(s =>
+        s.title.toLowerCase().includes(q) || s.lyrics.toLowerCase().includes(q)
+      );
+      songListEl.innerHTML = "";
+      filtered.forEach(song => {
+        const div = document.createElement("div");
+        div.className = "song-item" + (song.title === currentSong?.title ? " current" : "");
+        div.textContent = song.title;
+        div.onclick = () => selectSong(song);
+        songListEl.appendChild(div);
+      });
+    }
+
+    // Listen for Song Leader updates
+    onValue(partyRef, (snapshot) => {
+      const data = snapshot.val();
+      if (!data || !data.songTitle) return;
+      if (followLeader && !isLeader) {
+        const match = songs.find(s => s.title === data.songTitle);
+        if (match) displaySong(match);
+      }
+    });
+
+    // Controls
+    document.getElementById("openPicker").onclick = () => {
+      pickerModal.classList.add("open");
+      searchEl.value = "";
+      renderList("");
+      searchEl.focus();
+    };
+    document.getElementById("closePicker").onclick = () => picker
