@@ -1343,4 +1343,60 @@ So jump in bed and cover your head
       renderList("");
       searchEl.focus();
     };
-    document.getElementById("closePicker").onclick = () => picker
+document.getElementById("closePicker").onclick = () => pickerModal.classList.remove("open");
+    searchEl.oninput = (e) => renderList(e.target.value);
+
+    document.getElementById("fontUp").onclick = () => {
+      fontSize = Math.min(32, fontSize + 2);
+      document.documentElement.style.setProperty("--font-size", fontSize + "px");
+    };
+    document.getElementById("fontDown").onclick = () => {
+      fontSize = Math.max(14, fontSize - 2);
+      document.documentElement.style.setProperty("--font-size", fontSize + "px");
+    };
+
+    document.getElementById("themeBtn").onclick = (e) => {
+      document.body.classList.toggle("light");
+      e.target.textContent = document.body.classList.contains("light") ? "🌙" : "☀️";
+    };
+
+    syncBtn.onclick = () => {
+      followLeader = !followLeader;
+      syncBtn.textContent = followLeader ? "Sync: ON" : "Sync: OFF";
+      syncBtn.classList.toggle("active", followLeader);
+      statusText.textContent = followLeader ? "Connected — following Song Leader" : "Browsing on your own";
+    };
+
+    leadBtn.onclick = () => {
+      if (isLeader) {
+        isLeader = false;
+        leadBtn.classList.remove("active");
+        leadBtn.textContent = "Lead";
+        statusText.textContent = followLeader ? "Connected — following Song Leader" : "Browsing on your own";
+        return;
+      }
+      const pin = prompt("Enter Leader PIN (default 1225):");
+      if (!pin) return;
+      leaderPin = pin;
+      isLeader = true;
+      leadBtn.classList.add("active");
+      leadBtn.textContent = "Leading";
+      statusText.textContent = "Leader Mode — your song choices sync to everyone";
+      selectSong(currentSong);
+    };
+
+    // Keep phone screen awake while singing
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) await navigator.wakeLock.request("screen");
+      } catch (e) {}
+    }
+    requestWakeLock();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestWakeLock();
+    });
+
+    displaySong(songs[0]);
+  </script>
+</body>
+</html>
